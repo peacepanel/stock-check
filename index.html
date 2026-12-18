@@ -276,6 +276,8 @@
 #loginModal button { width:100%; padding:10px; margin-top:6px; border:none; border-radius:8px; background:#4a0070; color:#fff; font-weight:bold; font-size:15px; cursor:pointer; }
 #loginModal button.login-cancel { background:#e9ecef; color:#333; }
 #loginModal button.login-wa { background:#25a244; }
+#loginModal button:disabled { opacity:.55; cursor:wait; }
+#loginModal button:active { transform:scale(.98); }
 #loginInfo { color:#155724; font-size:13px; min-height:0; margin:6px 0 0; }
 #loginMsg { color:#dc3545; font-size:13px; min-height:18px; margin:6px 0 0; }
 </style>
@@ -1437,7 +1439,7 @@ async function loginSendCode() {
     const msg = document.getElementById('loginMsg');
     const btn = document.getElementById('loginSendBtn');
     if (email.indexOf('@') < 1) { msg.textContent = 'اكتب إيميل صحيح'; return; }
-    btn.disabled = true; msg.textContent = '';
+    btn.disabled = true; msg.textContent = ''; const t0 = btn.textContent; btn.textContent = '⏳ جاري الإرسال...';
     try {
         const res = await reserveApi({ action: 'requestCode', email: email });
         if (!res.ok) { msg.textContent = res.error; return; }
@@ -1447,7 +1449,7 @@ async function loginSendCode() {
         document.getElementById('loginCode').focus();
     } catch (e) {
         msg.textContent = 'تعذر الاتصال، حاول مرة ثانية';
-    } finally { btn.disabled = false; }
+    } finally { btn.disabled = false; btn.textContent = t0; }
 }
 
 // v2026.12.18: نفس الرمز يوصل على الواتساب من «مركز الواتساب» لرقمها المسجل بجدول الصلاحيات
@@ -1457,18 +1459,19 @@ async function loginSendWa() {
     const info = document.getElementById('loginInfo');
     if (email.indexOf('@') < 1) { msg.textContent = 'اكتب إيميل صحيح'; return; }
     const btns = document.querySelectorAll('#loginModal button.login-wa');
-    btns.forEach(function (b) { b.disabled = true; });
+    btns.forEach(function (b) { b.disabled = true; b.dataset.t = b.textContent; b.textContent = '⏳ جاري الإرسال...'; });
     msg.textContent = '';
     try {
         const res = await reserveApi({ action: 'requestCodeWa', email: email });
         if (!res.ok) { msg.textContent = res.error; return; }
-        info.textContent = 'انرسل الرمز على الواتساب لرقمك المنتهي بـ ' + (res.phoneHint || '') + '. ممكن ياخذ دقيقة أو دقيقتين.';
+        const hm = new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
+        info.textContent = '✅ انطلب الرمز الساعة ' + hm + ' على الواتساب لرقمك المنتهي بـ ' + (res.phoneHint || '') + '. ممكن ياخذ دقيقة أو دقيقتين.';
         document.getElementById('loginStep1').style.display = 'none';
         document.getElementById('loginStep2').style.display = '';
         document.getElementById('loginCode').focus();
     } catch (e) {
         msg.textContent = 'تعذر الاتصال، حاول مرة ثانية';
-    } finally { btns.forEach(function (b) { b.disabled = false; }); }
+    } finally { btns.forEach(function (b) { b.disabled = false; if (b.dataset.t) b.textContent = b.dataset.t; }); }
 }
 
 async function loginVerify() {
