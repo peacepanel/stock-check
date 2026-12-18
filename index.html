@@ -275,6 +275,8 @@
 #loginModal input { width:100%; box-sizing:border-box; padding:10px; margin:8px 0; border:1px solid #ccc; border-radius:8px; font-size:16px; text-align:center; direction:ltr; }
 #loginModal button { width:100%; padding:10px; margin-top:6px; border:none; border-radius:8px; background:#4a0070; color:#fff; font-weight:bold; font-size:15px; cursor:pointer; }
 #loginModal button.login-cancel { background:#e9ecef; color:#333; }
+#loginModal button.login-wa { background:#25a244; }
+#loginInfo { color:#155724; font-size:13px; min-height:0; margin:6px 0 0; }
 #loginMsg { color:#dc3545; font-size:13px; min-height:18px; margin:6px 0 0; }
 </style>
 </head>
@@ -300,12 +302,15 @@
         <h3>🔐 تسجيل الدخول للحجز</h3>
         <div id="loginStep1">
             <input id="loginEmail" type="email" placeholder="إيميلك" autocomplete="email">
-            <button id="loginSendBtn" onclick="loginSendCode()">إرسال الرمز</button>
+            <button id="loginSendBtn" onclick="loginSendCode()">📧 إرسال الرمز على الإيميل</button>
+            <button id="loginWaBtn" class="login-wa" onclick="loginSendWa()">📱 إرسال الرمز على الواتساب</button>
         </div>
         <div id="loginStep2" style="display:none">
             <input id="loginCode" type="text" inputmode="numeric" maxlength="6" placeholder="الرمز (6 أرقام)">
             <button id="loginVerifyBtn" onclick="loginVerify()">تأكيد</button>
+            <button class="login-wa" onclick="loginSendWa()">📱 ما وصلني؟ أرسله على الواتساب</button>
         </div>
+        <p id="loginInfo"></p>
         <p id="loginMsg"></p>
         <button class="login-cancel" onclick="closeLogin()">إغلاق</button>
     </div>
@@ -1419,6 +1424,8 @@ function openLogin() {
     document.getElementById('loginStep1').style.display = '';
     document.getElementById('loginStep2').style.display = 'none';
     document.getElementById('loginMsg').textContent = '';
+    document.getElementById('loginInfo').textContent = /WhatsApp|FBAN|FBAV|Instagram|; wv\)/i.test(navigator.userAgent)
+        ? 'ملاحظة: افتحي الصفحة بمتصفح كروم مو من داخل الواتساب، حتى يبقى دخولك محفوظ ولا ينطلب الرمز كل مرة.' : '';
     document.getElementById('loginCode').value = '';
     document.getElementById('loginModal').style.display = 'flex';
 }
@@ -1434,12 +1441,34 @@ async function loginSendCode() {
     try {
         const res = await reserveApi({ action: 'requestCode', email: email });
         if (!res.ok) { msg.textContent = res.error; return; }
+        document.getElementById('loginInfo').textContent = 'انرسل الرمز على إيميلك. إذا ما لكيتيه، شيكي مجلد السبام (Spam)، أو اطلبيه على الواتساب.';
         document.getElementById('loginStep1').style.display = 'none';
         document.getElementById('loginStep2').style.display = '';
         document.getElementById('loginCode').focus();
     } catch (e) {
         msg.textContent = 'تعذر الاتصال، حاول مرة ثانية';
     } finally { btn.disabled = false; }
+}
+
+// v2026.12.18: نفس الرمز يوصل على الواتساب من «مركز الواتساب» لرقمها المسجل بجدول الصلاحيات
+async function loginSendWa() {
+    const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+    const msg = document.getElementById('loginMsg');
+    const info = document.getElementById('loginInfo');
+    if (email.indexOf('@') < 1) { msg.textContent = 'اكتب إيميل صحيح'; return; }
+    const btns = document.querySelectorAll('#loginModal button.login-wa');
+    btns.forEach(function (b) { b.disabled = true; });
+    msg.textContent = '';
+    try {
+        const res = await reserveApi({ action: 'requestCodeWa', email: email });
+        if (!res.ok) { msg.textContent = res.error; return; }
+        info.textContent = 'انرسل الرمز على الواتساب لرقمك المنتهي بـ ' + (res.phoneHint || '') + '. ممكن ياخذ دقيقة أو دقيقتين.';
+        document.getElementById('loginStep1').style.display = 'none';
+        document.getElementById('loginStep2').style.display = '';
+        document.getElementById('loginCode').focus();
+    } catch (e) {
+        msg.textContent = 'تعذر الاتصال، حاول مرة ثانية';
+    } finally { btns.forEach(function (b) { b.disabled = false; }); }
 }
 
 async function loginVerify() {
